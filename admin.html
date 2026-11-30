@@ -47,7 +47,7 @@ function draw(){const b=$('br').value;let l=orders.filter(o=>!b||o.branch===b);
  const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
  $('list').innerHTML=l.length?l.map(o=>{const d=o.createdAt?.toDate?o.createdAt.toDate():new Date();return `<div class="o ${esc(o.status)}"><div class="h"><span>#${esc(o.orderNo)} · ${esc(o.branch)}</span><span>${d.toLocaleString('ar-EG')}</span></div>
  <div class="m">${esc(o.type)} · ${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>${o.address?`<div class="m">📍 ${esc(o.address)}</div>`:''}
- <ul>${(o.items||[]).map(i=>`<li>${esc(i.name)} × ${esc(i.qty)} = ${esc(i.line)} ج</li>`).join('')}</ul>${o.notes?`<div class="m">📝 ${esc(o.notes)}</div>`:''}
+ <ul>${(o.items||[]).map(i=>`<li><bdi>${esc(i.name)}</bdi> &times; <bdi>${esc(i.qty)}</bdi> = <bdi>${esc(i.line)} ج</bdi></li>`).join('')}</ul>${o.notes?`<div class="m">📝 ${esc(o.notes)}</div>`:''}
  <div class="t">الإجمالي: ${esc(o.total)} ج <small style="font-weight:400">(بدون التوصيل)</small></div>
  <div class="st">${Object.entries(ST).map(([k,t])=>`<button class="${o.status===k?'on':''}" data-id="${o.id}" data-s="${k}">${t}</button>`).join('')}</div></div>`}).join(''):'<p style="text-align:center;color:#777">مفيش طلبات</p>';
  document.querySelectorAll('.st button').forEach(x=>x.onclick=()=>updateDoc(doc(db,'orders',x.dataset.id),{status:x.dataset.s}))}

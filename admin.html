@@ -1,0 +1,54 @@
+<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>لوحة الطلبات - بيتزا الإسراء</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,"Segoe UI",Tahoma,sans-serif;background:#f3f1ee;color:#222}
+header{background:#b3171d;color:#fff;padding:12px 16px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:18px;margin:0;flex:1}button,select,input{font:inherit}
+button{border:0;border-radius:8px;padding:8px 12px;cursor:pointer;background:#fff;color:#b3171d;font-weight:700}
+select{padding:8px;border-radius:8px;border:0}
+#login{max-width:340px;margin:60px auto;background:#fff;padding:24px;border-radius:14px;display:flex;flex-direction:column;gap:10px}
+#login input{padding:10px;border:1px solid #ccc;border-radius:8px}#login button{background:#b3171d;color:#fff}
+#err{color:#b00;font-size:14px}
+#app{display:none;padding:12px;max-width:900px;margin:auto}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.tabs button{background:#fff;color:#444;border:1px solid #ddd}.tabs button.on{background:#b3171d;color:#fff}
+.o{background:#fff;border-radius:12px;padding:14px;margin-bottom:10px;border-right:6px solid #999}
+.o.new{border-color:#e11;animation:p 1.2s infinite alternate}.o.accepted{border-color:#e90}.o.ready{border-color:#27a}.o.done{border-color:#2a2;opacity:.75}.o.canceled{border-color:#777;opacity:.55}
+@keyframes p{to{background:#fff1f1}}
+.h{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}.m{font-size:14px;color:#555;margin:4px 0}
+.o ul{margin:8px 0;padding:0 18px}.t{font-size:18px;font-weight:800}
+.st{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.st button{background:#eee;color:#222;font-size:14px}.st button.on{background:#222;color:#fff}
+a{color:#b3171d}
+</style></head><body>
+<div id="login"><h2 style="margin:0">دخول الأدمن</h2><input id="em" type="email" placeholder="الإيميل" autocomplete="username"><input id="pw" type="password" placeholder="الباسورد" autocomplete="current-password"><button id="lg">دخول</button><div id="err"></div></div>
+<header id="hd" style="display:none"><h1>طلبات بيتزا الإسراء</h1><select id="br"><option value="">كل الفروع</option><option>ميت غمر</option><option>السنبلاوين</option><option>طنطا</option><option>المنصورة</option></select><button id="snd">🔔 تفعيل الصوت</button><button id="out">خروج</button></header>
+<div id="app"><div class="tabs" id="tabs"></div><div id="list"></div></div>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
+import {getAuth,signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
+import {getFirestore,collection,query,orderBy,limit,onSnapshot,doc,updateDoc} from 'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
+const app=initializeApp({"apiKey": "AIzaSyDQY0TEzv398ywJpXCS66v7-VvpioSu_O4", "authDomain": "pizza-esraa-orders.firebaseapp.com", "projectId": "pizza-esraa-orders", "storageBucket": "pizza-esraa-orders.firebasestorage.app", "messagingSenderId": "7252502256", "appId": "1:7252502256:web:f584d82663645ab1acc435"});const auth=getAuth(app),db=getFirestore(app);
+const $=i=>document.getElementById(i);const ST={new:'جديد',accepted:'تم القبول',ready:'جاهز',done:'تم التسليم',canceled:'ملغي'};
+let orders=[],filt='open',unsub=null,first=true,soundOn=false,ac=null,flash=null;
+$('lg').onclick=async()=>{$('err').textContent='';try{await signInWithEmailAndPassword(auth,$('em').value.trim(),$('pw').value)}catch(e){$('err').textContent='الإيميل أو الباسورد غلط'}};
+$('pw').onkeydown=e=>{if(e.key==='Enter')$('lg').click()};
+$('out').onclick=()=>signOut(auth);
+$('snd').onclick=()=>{ac=ac||new (window.AudioContext||window.webkitAudioContext)();soundOn=true;beep();$('snd').textContent='🔔 الصوت شغال'};
+function beep(){if(!soundOn||!ac)return;[0,.25,.5].forEach(t=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.3,ac.currentTime+t);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+t+.2);o.start(ac.currentTime+t);o.stop(ac.currentTime+t+.22)})}
+onAuthStateChanged(auth,u=>{if(unsub){unsub();unsub=null}
+ $('login').style.display=u?'none':'flex';$('app').style.display=$('hd').style.display=u?'':'none';if(!u)return;first=true;
+ unsub=onSnapshot(query(collection(db,'orders'),orderBy('createdAt','desc'),limit(200)),s=>{
+  if(!first&&s.docChanges().some(c=>c.type==='added')){beep();let n=0;clearInterval(flash);const t=document.title;flash=setInterval(()=>{document.title=n++%2?t:'🔴 طلب جديد!';if(n>12){clearInterval(flash);document.title=t}},800)}
+  first=false;orders=s.docs.map(d=>({id:d.id,...d.data()}));draw()},e=>{$('list').textContent='مفيش صلاحية: '+e.code})});
+$('br').onchange=draw;
+function draw(){const b=$('br').value;let l=orders.filter(o=>!b||o.branch===b);
+ const cnt=k=>l.filter(o=>k==='open'?['new','accepted','ready'].includes(o.status):k==='all'?true:o.status===k).length;
+ $('tabs').innerHTML=[['open','المفتوحة'],['new','جديد'],['accepted','تم القبول'],['ready','جاهز'],['done','تم التسليم'],['canceled','ملغي'],['all','الكل']].map(([k,t])=>`<button class="${filt===k?'on':''}" data-k="${k}">${t} (${cnt(k)})</button>`).join('');
+ [...$('tabs').children].forEach(x=>x.onclick=()=>{filt=x.dataset.k;draw()});
+ l=l.filter(o=>filt==='open'?['new','accepted','ready'].includes(o.status):filt==='all'?true:o.status===filt);
+ const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+ $('list').innerHTML=l.length?l.map(o=>{const d=o.createdAt?.toDate?o.createdAt.toDate():new Date();return `<div class="o ${esc(o.status)}"><div class="h"><span>#${esc(o.orderNo)} · ${esc(o.branch)}</span><span>${d.toLocaleString('ar-EG')}</span></div>
+ <div class="m">${esc(o.type)} · ${esc(o.name)} · <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>${o.address?`<div class="m">📍 ${esc(o.address)}</div>`:''}
+ <ul>${(o.items||[]).map(i=>`<li>${esc(i.name)} × ${esc(i.qty)} = ${esc(i.line)} ج</li>`).join('')}</ul>${o.notes?`<div class="m">📝 ${esc(o.notes)}</div>`:''}
+ <div class="t">الإجمالي: ${esc(o.total)} ج <small style="font-weight:400">(بدون التوصيل)</small></div>
+ <div class="st">${Object.entries(ST).map(([k,t])=>`<button class="${o.status===k?'on':''}" data-id="${o.id}" data-s="${k}">${t}</button>`).join('')}</div></div>`}).join(''):'<p style="text-align:center;color:#777">مفيش طلبات</p>';
+ document.querySelectorAll('.st button').forEach(x=>x.onclick=()=>updateDoc(doc(db,'orders',x.dataset.id),{status:x.dataset.s}))}
+</script></body></html>
